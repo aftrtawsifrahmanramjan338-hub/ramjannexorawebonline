@@ -1,7 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSite } from '../context/SiteContext';
-import { TelegramIcon, FacebookIcon, TikTokIcon, WhatsAppIcon } from './BrandIcons';
+import {
+  TelegramIcon,
+  FacebookIcon,
+  TikTokIcon,
+  WhatsAppIcon
+} from './BrandIcons';
 
 let sharedAudioCtx = null;
 
@@ -9,51 +14,254 @@ function playCatChime() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
+
     if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
     if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
 
     const ctx = sharedAudioCtx;
     const now = ctx.currentTime + 0.01;
     const dur = 0.52;
-    const pitch = 1 + (Math.random() - 0.5) * 0.14;
 
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(0.45, now + 0.06);
-    master.gain.setValueAtTime(0.45, now + dur * 0.55);
+    master.gain.exponentialRampToValueAtTime(0.35, now + 0.06);
     master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     master.connect(ctx.destination);
 
     const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(520 * pitch, now);
-    osc.frequency.exponentialRampToValueAtTime(980 * pitch, now + dur * 0.35);
-    osc.frequency.exponentialRampToValueAtTime(560 * pitch, now + dur);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(900, now + dur * 0.4);
+    osc.frequency.exponentialRampToValueAtTime(600, now + dur);
 
-    const f1 = ctx.createBiquadFilter();
-    f1.type = 'bandpass';
-    f1.Q.value = 5;
-    f1.frequency.setValueAtTime(450, now);
-    f1.frequency.linearRampToValueAtTime(900, now + dur * 0.7);
-
-    const f2 = ctx.createBiquadFilter();
-    f2.type = 'bandpass';
-    f2.Q.value = 7;
-    f2.frequency.setValueAtTime(2600, now);
-    f2.frequency.linearRampToValueAtTime(1300, now + dur * 0.8);
-
-    const g1 = ctx.createGain();
-    g1.gain.value = 1.1;
-    const g2 = ctx.createGain();
-    g2.gain.value = 0.8;
-
-    osc.connect(f1).connect(g1).connect(master);
-    osc.connect(f2).connect(g2).connect(master);
+    osc.connect(master);
     osc.start(now);
-    osc.stop(now + dur + 0.04);
-  } catch {
-    // Audio playback optional
-  }
+    osc.stop(now + dur);
+  } catch {}
+}
+
+function ShinchanCharacter({ open }) {
+  return (
+    <motion.svg
+      viewBox="0 0 100 120"
+      className="pc-cat"
+      aria-hidden="true"
+      style={{
+        position: 'relative',
+        zIndex: 1,
+        overflow: 'visible',
+        filter: 'drop-shadow(0px 3px 5px rgba(0,0,0,0.3))'
+      }}
+      animate={
+        open
+          ? {
+              y: [0, -5, 0],
+              rotate: [0, -3, 3, 0],
+              scale: [1, 1.08, 1]
+            }
+          : {
+              y: [0, -5, 0, -3, 0],
+              rotate: [0, -8, 8, -7, 7, 0],
+              scale: [1, 1.04, 1]
+            }
+      }
+      transition={{
+        duration: open ? 0.7 : 1.1,
+        repeat: Infinity,
+        ease: 'easeInOut'
+      }}
+    >
+      <defs>
+        <linearGradient id="shinSkin" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffe6b4" />
+          <stop offset="55%" stopColor="#f5c58b" />
+          <stop offset="100%" stopColor="#d99158" />
+        </linearGradient>
+
+        <linearGradient id="shinRed" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ff5550" />
+          <stop offset="100%" stopColor="#c90019" />
+        </linearGradient>
+
+        <linearGradient id="shinYellow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffe45a" />
+          <stop offset="100%" stopColor="#e8a900" />
+        </linearGradient>
+
+        <radialGradient id="shinCheek">
+          <stop offset="0%" stopColor="#ff7777" stopOpacity=".65" />
+          <stop offset="100%" stopColor="#ff7777" stopOpacity="0" />
+        </radialGradient>
+
+        <linearGradient id="shinHair" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#30221c" />
+          <stop offset="100%" stopColor="#090707" />
+        </linearGradient>
+      </defs>
+
+      {/* Legs */}
+      <path d="M35 91 L34 105 Q33 111 39 112 L45 111 L47 94Z"
+        fill="url(#shinSkin)" />
+      <path d="M58 92 L61 105 Q61 111 68 111 L73 108 L68 92Z"
+        fill="url(#shinSkin)" />
+
+      {/* Socks */}
+      <path d="M34 103 L45 104 L46 112 L35 113Z" fill="#f7f7f7" />
+      <path d="M60 103 L70 102 L74 110 L63 113Z" fill="#f7f7f7" />
+
+      {/* Shoes */}
+      <path d="M35 110 Q25 108 25 115 Q26 119 43 118 L49 116 L46 111Z"
+        fill="#f5c323" stroke="#d59c00" strokeWidth=".8" />
+      <path d="M63 110 Q73 107 80 113 Q84 118 73 119 L60 117 L59 112Z"
+        fill="#f5c323" stroke="#d59c00" strokeWidth=".8" />
+
+      {/* Shorts */}
+      <path
+        d="M29 76 Q49 72 70 77 L75 96 Q67 101 53 97 L48 93 L43 98 Q31 100 25 94Z"
+        fill="url(#shinYellow)"
+        stroke="#d69b00"
+        strokeWidth=".8"
+      />
+
+      {/* Shirt */}
+      <path
+        d="M29 48 Q39 42 50 45 Q66 42 72 50
+           L79 81 Q70 87 52 84 Q35 87 22 81Z"
+        fill="url(#shinRed)"
+        stroke="#a90b19"
+        strokeWidth="1"
+      />
+
+      {/* Shirt details */}
+      <path d="M39 47 Q50 54 62 46"
+        fill="none" stroke="#ff9b8a" strokeWidth="1.3" opacity=".6" />
+
+      {/* Left arm */}
+      <motion.g
+        style={{ transformOrigin: '30px 53px' }}
+        animate={open
+          ? { rotate: [-5, 12, -5] }
+          : { rotate: [-30, 25, -30] }
+        }
+        transition={{
+          duration: open ? .55 : .65,
+          repeat: Infinity,
+          ease: 'easeInOut'
+        }}
+      >
+        <path
+          d="M29 53 Q19 54 17 66 L9 65 Q5 52 23 45Z"
+          fill="url(#shinRed)"
+        />
+        <path
+          d="M10 65 Q3 61 5 54 Q8 50 12 56
+             L17 61 Q18 68 10 70Z"
+          fill="url(#shinSkin)"
+        />
+        {/* Fingers */}
+        <path d="M7 55 Q2 48 4 43 Q8 40 10 48Z"
+          fill="url(#shinSkin)" />
+        <path d="M12 55 Q12 45 16 44 Q20 45 16 55Z"
+          fill="url(#shinSkin)" />
+      </motion.g>
+
+      {/* Right arm */}
+      <path d="M70 52 Q83 56 84 69 L77 77 Q69 74 66 65Z"
+        fill="url(#shinRed)" />
+      <ellipse cx="77" cy="76" rx="6" ry="6"
+        fill="url(#shinSkin)" />
+
+      {/* Head */}
+      <path
+        d="M19 31
+           Q14 14 29 11
+           Q40 3 54 10
+           Q75 7 83 24
+           Q91 43 80 59
+           Q72 72 52 73
+           Q28 72 18 57
+           Q11 45 19 31Z"
+        fill="url(#shinSkin)"
+        stroke="#d59b68"
+        strokeWidth="1"
+      />
+
+      {/* Hair */}
+      <path
+        d="M17 34
+           Q8 23 18 13
+           Q27 2 40 9
+           Q51 1 62 9
+           Q79 3 85 23
+           L81 35
+           Q74 24 64 23
+           Q55 17 47 23
+           Q36 17 27 28Z"
+        fill="url(#shinHair)"
+      />
+
+      {/* Hair shine */}
+      <path d="M23 15 Q32 5 41 12"
+        fill="none" stroke="#675047" strokeWidth="2"
+        strokeLinecap="round" opacity=".65" />
+
+      {/* Eyebrows */}
+      <path d="M25 30 Q35 23 43 29"
+        fill="none" stroke="#130d0b"
+        strokeWidth="5" strokeLinecap="round" />
+      <path d="M55 29 Q68 22 75 30"
+        fill="none" stroke="#130d0b"
+        strokeWidth="5" strokeLinecap="round" />
+
+      {/* Eyes */}
+      <ellipse cx="35" cy="43" rx="9" ry="11" fill="#130e0c" />
+      <ellipse cx="65" cy="43" rx="9" ry="11" fill="#130e0c" />
+
+      <ellipse cx="36" cy="42" rx="4.2" ry="5.2" fill="#fff" />
+      <ellipse cx="66" cy="42" rx="4.2" ry="5.2" fill="#fff" />
+
+      <circle cx="34" cy="39" r="1.5" fill="#fff" />
+      <circle cx="64" cy="39" r="1.5" fill="#fff" />
+
+      {/* Nose */}
+      <ellipse cx="50" cy="53" rx="2.5" ry="1.7"
+        fill="#d18c5e" />
+
+      {/* Cheeks */}
+      <ellipse cx="23" cy="53" rx="10" ry="6"
+        fill="url(#shinCheek)" />
+      <ellipse cx="77" cy="53" rx="10" ry="6"
+        fill="url(#shinCheek)" />
+
+      {/* Mouth */}
+      {open ? (
+        <motion.path
+          d="M40 56 Q50 72 62 56 Q60 75 49 75 Q39 71 40 56Z"
+          fill="#781516"
+          stroke="#a33b32"
+          strokeWidth="1"
+          animate={{ scaleY: [1, .85, 1] }}
+          transition={{ duration: .45, repeat: Infinity }}
+          style={{ transformOrigin: '50px 65px' }}
+        />
+      ) : (
+        <path
+          d="M42 59 Q50 65 59 59"
+          fill="none"
+          stroke="#873b2e"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+      )}
+
+      {/* Teeth when happy */}
+      {open && (
+        <path d="M43 59 Q50 64 58 59 L56 63 L45 63Z"
+          fill="#fff" />
+      )}
+
+    </motion.svg>
+  );
 }
 
 export default function CatDock({ onOpenVideo }) {
@@ -65,7 +273,9 @@ export default function CatDock({ onOpenVideo }) {
     if (!open) return;
 
     const onDown = (e) => {
-      if (dockRef.current && !dockRef.current.contains(e.target)) setOpen(false);
+      if (dockRef.current && !dockRef.current.contains(e.target)) {
+        setOpen(false);
+      }
     };
 
     const onKey = (e) => {
@@ -90,15 +300,13 @@ export default function CatDock({ onOpenVideo }) {
       icon: <TelegramIcon className="w-[18px] h-[18px]" />,
     },
     ...(settings.whatsapp_url
-      ? [
-          {
-            key: 'whatsapp',
-            label: 'WhatsApp',
-            cls: 'pc-dock-wa',
-            href: settings.whatsapp_url,
-            icon: <WhatsAppIcon className="w-[18px] h-[18px]" />,
-          },
-        ]
+      ? [{
+          key: 'whatsapp',
+          label: 'WhatsApp',
+          cls: 'pc-dock-wa',
+          href: settings.whatsapp_url,
+          icon: <WhatsAppIcon className="w-[18px] h-[18px]" />,
+        }]
       : []),
     {
       key: 'facebook',
@@ -123,66 +331,63 @@ export default function CatDock({ onOpenVideo }) {
         onOpenVideo();
       },
       icon: (
-        <svg viewBox="0 0 24 24" className="w-[15px] h-[15px] translate-x-[0.5px]" aria-hidden="true">
-          <path
-            fill="#fff"
-            d="M8 5.6v12.8a1 1 0 0 0 1.52.86l10.3-6.4a1 1 0 0 0 0-1.72L9.52 4.74A1 1 0 0 0 8 5.6z"
-          />
+        <svg viewBox="0 0 24 24"
+          className="w-[15px] h-[15px]"
+          aria-hidden="true">
+          <path fill="#fff"
+            d="M8 5.6v12.8a1 1 0 0 0 1.52.86l10.3-6.4a1 1 0 0 0 0-1.72L9.52 4.74A1 1 0 0 0 8 5.6z" />
         </svg>
       ),
     },
   ];
 
   return (
-    <div ref={dockRef} className="pc-dock" data-open={open ? '' : undefined}>
+    <div ref={dockRef}
+      className="pc-dock"
+      data-open={open ? '' : undefined}>
+
       <div className="pc-dock-social">
         <AnimatePresence>
-          {open &&
-            items.map((item, idx) => {
-              const anim = {
-                initial: { opacity: 0, y: 18, scale: 0.5 },
-                animate: { opacity: 1, y: 0, scale: 1 },
-                exit: {
-                  opacity: 0,
-                  y: 14,
-                  scale: 0.5,
-                  transition: { duration: 0.14 },
-                },
-                transition: {
-                  type: 'spring',
-                  stiffness: 520,
-                  damping: 26,
-                  delay: idx * 0.05,
-                },
-              };
+          {open && items.map((item, idx) => {
+            const anim = {
+              initial: { opacity: 0, y: 18, scale: 0.5 },
+              animate: { opacity: 1, y: 0, scale: 1 },
+              exit: { opacity: 0, y: 14, scale: 0.5 },
+              transition: {
+                type: 'spring',
+                stiffness: 520,
+                damping: 26,
+                delay: idx * 0.05,
+              },
+            };
 
-              return item.href ? (
-                <motion.a
-                  key={item.key}
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={item.label}
-                  title={item.label}
-                  className={`pc-dock-btn ${item.cls}`}
-                  {...anim}
-                >
-                  {item.icon}
-                </motion.a>
-              ) : (
-                <motion.button
-                  key={item.key}
-                  type="button"
-                  onClick={item.onClick}
-                  aria-label={item.label}
-                  title={item.label}
-                  className={`pc-dock-btn ${item.cls}`}
-                  {...anim}
-                >
-                  {item.icon}
-                </motion.button>
-              );
-            })}
+            return item.href ? (
+              <motion.a
+                key={item.key}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={item.label}
+                title={item.label}
+                className={`pc-dock-btn ${item.cls}`}
+                {...anim}
+              >
+                {item.icon}
+              </motion.a>
+            ) : (
+              <motion.button
+                key={item.key}
+                type="button"
+                onClick={item.onClick}
+                aria-label={item.label}
+                title={item.label}
+                className={`pc-dock-btn ${item.cls}`}
+                {...anim}
+              >
+                {item.icon}
+              </motion.button>
+            );
+          })}
         </AnimatePresence>
       </div>
 
@@ -190,185 +395,16 @@ export default function CatDock({ onOpenVideo }) {
         type="button"
         onClick={() => {
           playCatChime();
-          setOpen((v) => !v);
+          setOpen(v => !v);
         }}
         aria-label={open ? 'Close shortcuts' : 'Open shortcuts'}
         className="pc-dock-main"
-        style={{ position: 'relative', overflow: 'visible' }}
+        style={{
+          position: 'relative',
+          overflow: 'visible'
+        }}
       >
-        {/* Shinchan Character */}
-        <motion.svg
-          viewBox="0 0 64 64"
-          className="pc-cat"
-          aria-hidden="true"
-          style={{
-            position: 'relative',
-            zIndex: 1,
-            overflow: 'visible',
-            filter: 'drop-shadow(0px 2px 5px rgba(255,80,40,0.35))',
-          }}
-          animate={
-            open
-              ? {
-                  y: [0, -4, 0],
-                  rotate: [0, -5, 5, 0],
-                  scale: [1, 1.07, 1],
-                }
-              : {
-                  y: [0, -3, 0],
-                  rotate: [0, -9, 9, -5, 5, 0],
-                }
-          }
-          transition={{
-            duration: open ? 0.65 : 1.15,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-        >
-          <defs>
-            <linearGradient id="shinchanSkinRamjan" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ffe0a0" />
-              <stop offset="100%" stopColor="#e9a75e" />
-            </linearGradient>
-
-            <linearGradient id="shinchanShirtRamjan" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ff3838" />
-              <stop offset="100%" stopColor="#bd101c" />
-            </linearGradient>
-
-            <linearGradient id="shinchanShortsRamjan" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ffdf42" />
-              <stop offset="100%" stopColor="#e5a900" />
-            </linearGradient>
-          </defs>
-
-          {/* Legs */}
-          <path
-            d="M23 46 L22 55 Q22 59 26 59 L30 59 L31 47 Z"
-            fill="url(#shinchanSkinRamjan)"
-          />
-          <path
-            d="M37 46 L39 55 Q40 59 44 58 L47 57 L43 46 Z"
-            fill="url(#shinchanSkinRamjan)"
-          />
-
-          {/* Socks */}
-          <path d="M22 54 L30 54 L31 59 L23 60 Z" fill="#f2f2f2" />
-          <path d="M39 54 L45 53 L47 58 L40 60 Z" fill="#f2f2f2" />
-
-          {/* Shoes */}
-          <path
-            d="M22 58 Q16 57 16 61 Q16 63 26 63 L31 62 L30 59 Z"
-            fill="#f5bd20"
-          />
-          <path
-            d="M40 58 Q42 56 46 57 Q53 58 53 62 Q53 64 42 63 L39 62 Z"
-            fill="#f5bd20"
-          />
-
-          {/* Yellow Shorts */}
-          <path
-            d="M19 39 L45 39 L47 50 Q44 53 35 51 L32 49 L29 52 Q21 53 17 49 Z"
-            fill="url(#shinchanShortsRamjan)"
-          />
-
-          {/* Shirt Body */}
-          <path
-            d="M19 25 Q23 22 32 23 Q42 22 46 26 L48 44 Q42 48 32 46 Q22 48 16 44 Z"
-            fill="url(#shinchanShirtRamjan)"
-            stroke="#a90d18"
-            strokeWidth="0.6"
-          />
-
-          {/* Left Arm */}
-          <motion.g
-            animate={
-              open
-                ? { rotate: [-12, 12, -12] }
-                : { rotate: [-5, 5, -5] }
-            }
-            transition={{
-              duration: open ? 0.45 : 0.8,
-              repeat: Infinity,
-            }}
-            style={{ transformOrigin: '20px 28px' }}
-          >
-            <path
-              d="M20 28 Q14 25 11 18 L7 19 Q7 29 17 34 L22 33 Z"
-              fill="url(#shinchanShirtRamjan)"
-            />
-            <path
-              d="M7 19 Q3 15 5 12 Q8 10 10 14 L13 18 Q13 22 9 22 Z"
-              fill="url(#shinchanSkinRamjan)"
-            />
-          </motion.g>
-
-          {/* Right Arm */}
-          <path
-            d="M44 28 Q51 28 53 37 L49 41 Q43 39 42 34 Z"
-            fill="#e52a2c"
-          />
-          <ellipse cx="49" cy="40" rx="4" ry="4" fill="url(#shinchanSkinRamjan)" />
-
-          {/* Head */}
-          <path
-            d="M13 19 Q11 7 23 6 Q30 2 41 7 Q52 10 51 22 Q51 35 42 38 Q31 43 20 36 Q11 31 13 19 Z"
-            fill="url(#shinchanSkinRamjan)"
-            stroke="#d69553"
-            strokeWidth="0.7"
-          />
-
-          {/* Hair */}
-          <path
-            d="M13 20 Q8 13 15 8 Q20 1 27 5 Q31 1 38 5 Q47 3 51 13 L49 19 Q44 15 40 15 Q34 12 30 15 Q23 12 18 18 Z"
-            fill="#17110f"
-          />
-
-          {/* Eyebrows */}
-          <path
-            d="M18 17 Q23 13 27 17"
-            fill="none"
-            stroke="#17110f"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-          <path
-            d="M36 17 Q42 13 46 17"
-            fill="none"
-            stroke="#17110f"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-
-          {/* Eyes */}
-          <ellipse cx="23" cy="23" rx="5.1" ry="6" fill="#17110f" />
-          <ellipse cx="41" cy="23" rx="5.1" ry="6" fill="#17110f" />
-          <ellipse cx="24" cy="23" rx="2.5" ry="3.2" fill="#fff" />
-          <ellipse cx="42" cy="23" rx="2.5" ry="3.2" fill="#fff" />
-
-          {/* Nose */}
-          <ellipse cx="32" cy="30" rx="2" ry="1.4" fill="#d88f55" />
-
-          {/* Happy Mouth */}
-          <motion.path
-            d={open ? "M26 32 Q32 42 39 32" : "M28 33 Q32 37 37 33"}
-            fill="#8f1715"
-            stroke="#8f1715"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-            animate={
-              open
-                ? { scaleY: [1, 1.2, 1] }
-                : { scaleY: [1, 0.9, 1] }
-            }
-            transition={{ duration: 0.5, repeat: Infinity }}
-          />
-
-          {/* Cheeks */}
-          <ellipse cx="17" cy="29" rx="3" ry="1.5" fill="#f58d83" opacity="0.7" />
-          <ellipse cx="47" cy="29" rx="3" ry="1.5" fill="#f58d83" opacity="0.7" />
-
-        </motion.svg>
+        <ShinchanCharacter open={open} />
       </button>
     </div>
   );
