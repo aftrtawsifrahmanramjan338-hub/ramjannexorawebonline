@@ -175,19 +175,20 @@ export default function CatDock({ onOpenVideo }) {
         }}
         aria-label={open ? 'Close shortcuts' : 'Open shortcuts'}
         className="pc-dock-main"
+        style={{ position: 'relative', overflow: 'visible' }}
       >
-        {/* Fire Effect: Open হলে চালু, Close হলে বন্ধ */}
+        {/* Dragon Fire Effect */}
         <AnimatePresence>
           {open && (
             <motion.svg
-              key="cat-fire"
+              key="dragon-fire"
               viewBox="0 0 64 58"
               aria-hidden="true"
               style={{
                 position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
+                inset: '-8px',
+                width: 'calc(100% + 16px)',
+                height: 'calc(100% + 16px)',
                 overflow: 'visible',
                 pointerEvents: 'none',
                 zIndex: 0,
@@ -197,50 +198,46 @@ export default function CatDock({ onOpenVideo }) {
               exit={{ opacity: 0, scale: 0.5 }}
               transition={{ duration: 0.2 }}
             >
-              {[0, 1, 2, 3, 4].map((i) => (
+              {[0, 1, 2, 3, 4, 5].map((i) => (
                 <motion.path
                   key={i}
-                  d={
-                    i % 2 === 0
-                      ? 'M0 0 Q-5 -9 0 -17 Q2 -11 5 -8 Q9 -17 8 -23 Q18 -10 10 0 Z'
-                      : 'M0 0 Q-7 -10 -2 -19 Q1 -13 4 -11 Q8 -20 7 -26 Q16 -12 9 0 Z'
-                  }
-                  transform={`translate(${12 + i * 10}, 49)`}
-                  fill={i % 2 === 0 ? '#ff5a00' : '#ffb000'}
-                  stroke="#ffdd55"
+                  d="M0 0 Q-7 -10 -2 -19 Q2 -12 4 -9 Q10 -20 7 -28 Q19 -12 10 0 Z"
+                  transform={`translate(${5 + i * 10}, 53)`}
+                  fill={i % 2 === 0 ? '#ff4b00' : '#ffae00'}
+                  stroke="#ffe36b"
                   strokeWidth="0.7"
                   animate={{
-                    scaleY: [0.75, 1.25, 0.85],
+                    scaleY: [0.7, 1.35, 0.8],
                     scaleX: [1, 0.8, 1.1],
                     opacity: [0.75, 1, 0.8],
-                    y: [0, -3, 0],
+                    y: [0, -4, 0],
                   }}
                   transition={{
-                    duration: 0.35 + i * 0.07,
+                    duration: 0.35 + i * 0.06,
                     repeat: Infinity,
                     repeatType: 'mirror',
                     ease: 'easeInOut',
-                    delay: i * 0.06,
+                    delay: i * 0.07,
                   }}
                 />
               ))}
 
-              {[0, 1, 2, 3].map((i) => (
+              {[0, 1, 2, 3, 4].map((i) => (
                 <motion.circle
                   key={`spark-${i}`}
-                  cx={13 + i * 13}
+                  cx={8 + i * 12}
                   cy="35"
                   r="1.5"
-                  fill="#ffe66d"
+                  fill="#fff2a0"
                   animate={{
-                    cy: [35, 12, 28],
+                    cy: [35, 8, 25],
                     opacity: [0, 1, 0],
-                    scale: [0.5, 1.4, 0.3],
+                    scale: [0.5, 1.5, 0.3],
                   }}
                   transition={{
                     duration: 0.8,
                     repeat: Infinity,
-                    delay: i * 0.2,
+                    delay: i * 0.16,
                   }}
                 />
               ))}
@@ -248,61 +245,81 @@ export default function CatDock({ onOpenVideo }) {
           )}
         </AnimatePresence>
 
-        <svg viewBox="0 0 64 58" className="pc-cat" aria-hidden="true">
+        {/* Blue Dragon Character */}
+        <motion.svg
+          viewBox="0 0 64 58"
+          className="pc-cat"
+          aria-hidden="true"
+          style={{ position: 'relative', zIndex: 1, overflow: 'visible' }}
+          animate={open ? { y: [0, -2, 0], rotate: [0, -2, 2, 0] } : { y: 0, rotate: 0 }}
+          transition={{ duration: 0.7, repeat: open ? Infinity : 0 }}
+        >
           <defs>
-            <linearGradient id="catFurArfan" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#5a85f0" />
-              <stop offset="0.55" stopColor="#3a63d6" />
-              <stop offset="1" stopColor="#1a2f78" />
+            <linearGradient id="dragonFurRamjan" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#75e6ff" />
+              <stop offset="0.45" stopColor="#2589e8" />
+              <stop offset="1" stopColor="#123b91" />
             </linearGradient>
-            <radialGradient id="catCheekArfan" cx="0.5" cy="0.3" r="0.6">
-              <stop offset="0" stopColor="#ffffff" stopOpacity="0.28" />
-              <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+            <linearGradient id="dragonHornRamjan" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="1" stopColor="#8bcfff" />
+            </linearGradient>
+            <radialGradient id="dragonGlowRamjan">
+              <stop offset="0" stopColor="#ffffff" stopOpacity="0.45" />
+              <stop offset="1" stopColor="#65dfff" stopOpacity="0" />
             </radialGradient>
           </defs>
+
+          {/* Dragon horns */}
+          <path d="M15 19 Q5 11 9 1 Q17 7 22 14 Z" fill="url(#dragonHornRamjan)" stroke="#4aa9ff" strokeWidth="1" />
+          <path d="M49 19 Q59 11 55 1 Q47 7 42 14 Z" fill="url(#dragonHornRamjan)" stroke="#4aa9ff" strokeWidth="1" />
+
+          {/* Side fins */}
+          <path d="M9 25 Q-1 15 3 10 Q12 13 17 22 Z" fill="#2377d5" stroke="#8adfff" strokeWidth="1.2" />
+          <path d="M55 25 Q65 15 61 10 Q52 13 47 22 Z" fill="#2377d5" stroke="#8adfff" strokeWidth="1.2" />
+
+          {/* Dragon head */}
           <path
-            className="pc-cat-head"
-            d="M7 27 L9.5 4.5 Q10 2 12.2 3.3 L26 13.2 Q32 11.8 38 13.2 L51.8 3.3 Q54 2 54.5 4.5 L57 27 Q59 39 49 47.5 Q41 54 32 54 Q23 54 15 47.5 Q5 39 7 27 Z"
-            fill="url(#catFurArfan)"
-            stroke="#9DB8FF"
-            strokeWidth="1.6"
+            d="M10 23 Q12 12 24 13 Q32 8 40 13 Q52 12 54 23 L57 34 Q56 46 45 50 Q32 57 19 50 Q8 44 7 34 Z"
+            fill="url(#dragonFurRamjan)"
+            stroke="#9beaff"
+            strokeWidth="1.7"
             strokeLinejoin="round"
           />
-          <ellipse cx="32" cy="38" rx="22" ry="15" fill="url(#catCheekArfan)" />
-          <path d="M12.8 9.5 L13.6 21 L23 14.6 Z" fill="#C4D5FF" opacity="0.85" />
-          <path d="M51.2 9.5 L50.4 21 L41 14.6 Z" fill="#C4D5FF" opacity="0.85" />
-          <g stroke="#9DB8FF" strokeWidth="1.6" strokeLinecap="round" opacity="0.8">
-            <path d="M32 15.5 V21" />
-            <path d="M26.5 16.8 L27.8 21.2" />
-            <path d="M37.5 16.8 L36.2 21.2" />
+
+          {/* Forehead scales */}
+          <path d="M32 14 L27 22 L32 20 L37 22 Z" fill="#b6f2ff" opacity="0.9" />
+          <path d="M23 17 L25 22 L28 18 Z M41 17 L39 22 L36 18 Z" fill="#70cfff" />
+
+          {/* Dragon eyes */}
+          <ellipse cx="21.5" cy="30" rx="5.2" ry="6" fill="#fff2a8" />
+          <ellipse cx="42.5" cy="30" rx="5.2" ry="6" fill="#fff2a8" />
+          <ellipse cx="22.5" cy="30" rx="1.7" ry="4.5" fill="#10204a" />
+          <ellipse cx="41.5" cy="30" rx="1.7" ry="4.5" fill="#10204a" />
+          <circle cx="23" cy="28" r="1" fill="#fff" />
+          <circle cx="42" cy="28" r="1" fill="#fff" />
+
+          {/* Snout */}
+          <path d="M20 38 Q32 31 44 38 Q46 48 32 49 Q18 48 20 38 Z" fill="#58b5ec" stroke="#b2edff" strokeWidth="1" />
+          <ellipse cx="27" cy="40" rx="1.6" ry="1.2" fill="#123b78" />
+          <ellipse cx="37" cy="40" rx="1.6" ry="1.2" fill="#123b78" />
+
+          {/* Mouth */}
+          <path d="M25 45 Q32 50 39 45" fill="none" stroke="#123b78" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M29 46 L30 49 L32 46 L34 49 L35 46" fill="#fff" />
+
+          {/* Cheek glow */}
+          <ellipse cx="32" cy="34" rx="22" ry="18" fill="url(#dragonGlowRamjan)" />
+
+          {/* Dragon neck scales */}
+          <path d="M25 51 L28 55 L32 51 L36 55 L39 51" fill="none" stroke="#a5efff" strokeWidth="1.5" strokeLinecap="round" />
+
+          {/* Whisker-like dragon details */}
+          <g stroke="#a5eaff" strokeWidth="1.1" strokeLinecap="round">
+            <path d="M15 39 L5 37" />
+            <path d="M49 39 L59 37" />
           </g>
-          <g className="pc-cat-eyes">
-            <ellipse cx="21.5" cy="30" rx="5" ry="6" fill="#EAF1FF" />
-            <ellipse cx="42.5" cy="30" rx="5" ry="6" fill="#EAF1FF" />
-            <ellipse cx="22" cy="30.6" rx="2.6" ry="4.2" fill="#0a1440" />
-            <ellipse cx="43" cy="30.6" rx="2.6" ry="4.2" fill="#0a1440" />
-            <circle cx="23" cy="28.2" r="1.2" fill="#fff" />
-            <circle cx="44" cy="28.2" r="1.2" fill="#fff" />
-          </g>
-          <g className="pc-cat-happy" fill="none" stroke="#EAF1FF" strokeWidth="2.4" strokeLinecap="round">
-            <path d="M16.5 32 Q21.5 25 26.5 32" />
-            <path d="M37.5 32 Q42.5 25 47.5 32" />
-          </g>
-          <path d="M29.6 37 H34.4 L32 40 Z" fill="#C4D5FF" stroke="#C4D5FF" strokeWidth="1" strokeLinejoin="round" />
-          <path
-            d="M32 40 Q29.5 44.5 25.5 42 M32 40 Q34.5 44.5 38.5 42"
-            fill="none"
-            stroke="#C4D5FF"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-          <g stroke="#DCE6FF" strokeWidth="1.1" strokeLinecap="round" opacity="0.85">
-            <path d="M15 38 L3 35.5" />
-            <path d="M15.5 42 L4 44.5" />
-            <path d="M49 38 L61 35.5" />
-            <path d="M48.5 42 L60 44.5" />
-          </g>
-        </svg>
+        </motion.svg>
       </button>
     </div>
   );
