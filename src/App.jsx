@@ -46,6 +46,15 @@ const NAV_TARGET = {
   'review-project': { card: 'Review', el: 'card-review' },
   'pc tools': { card: 'PC Tools', el: 'card-pctools' },
   'pc-tools': { card: 'PC Tools', el: 'card-pctools' },
+'free-course': {
+  card: 'Free Course',
+  el: 'card-free-course',
+  fallbackEl: 'resource-section'
+},
+'free course': {
+  card: 'Free Course',
+  el: 'card-free-course',
+  fallbackEl: 'resource-section'
 };
 
 export default function App() {
