@@ -71,7 +71,7 @@ const NAV_TARGET = {
     card: 'Free Course',
     el: 'card-free-course',
     fallbackEl: 'resource-section'
-  }
+ }
 };
 export default function App() {
   const { settings, cards, versions, isVerified, isAdmin, authModalOpen, setAuthModalOpen } = useSite();
