@@ -454,7 +454,7 @@ export default function HeroSection({ activeTab, onNavigate, isDesktop, isTablet
 
   const codeLines = Array.isArray(settings.code_snippet_lines) && settings.code_snippet_lines.length > 0
     ? settings.code_snippet_lines
-    : ['const dev = "ARFAN";', 'const free = true;'];
+    : ['const dev = "RAMJAN";', 'const free = true;'];
 
   if (isDesktop) {
     const containerVars = {
