@@ -18,7 +18,7 @@ export const supabase = isSupabaseConfigured
 
 export const DEFAULT_SETTINGS = {
   id: 1,
-  brand_name: 'ARFAN',
+  brand_name: 'RAMJAN',
   tagline: 'Official Website',
   hero_eyebrow: 'WELCOME DEVELOPER WEBSITE',
   role_text: 'Creative Developer · Video Creator',
