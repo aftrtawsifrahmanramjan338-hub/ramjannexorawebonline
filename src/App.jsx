@@ -26,10 +26,26 @@ function useMedia(query) {
 }
 
 const NAV_TARGET = {
-  'free web': { card: 'Free Web', el: 'card-free-website', fallbackEl: 'resource-section' },
-  versions: { card: 'Free Web', el: 'card-free-website', fallbackEl: 'resource-section' },
-  'free-website': { card: 'Free Web', el: 'card-free-website', fallbackEl: 'resource-section' },
-  'free websites': { card: 'Free Web', el: 'card-free-website', fallbackEl: 'resource-section' },
+  'free web': {
+    card: 'Free Web',
+    el: 'card-free-website',
+    fallbackEl: 'resource-section'
+  },
+  versions: {
+    card: 'Free Web',
+    el: 'card-free-website',
+    fallbackEl: 'resource-section'
+  },
+  'free-website': {
+    card: 'Free Web',
+    el: 'card-free-website',
+    fallbackEl: 'resource-section'
+  },
+  'free websites': {
+    card: 'Free Web',
+    el: 'card-free-website',
+    fallbackEl: 'resource-section'
+  },
   apk: { card: 'APK', el: 'card-apk' },
   'apk-building': { card: 'APK', el: 'card-apk' },
   'apk building': { card: 'APK', el: 'card-apk' },
@@ -46,17 +62,17 @@ const NAV_TARGET = {
   'review-project': { card: 'Review', el: 'card-review' },
   'pc tools': { card: 'PC Tools', el: 'card-pctools' },
   'pc-tools': { card: 'PC Tools', el: 'card-pctools' },
-'free-course': {
-  card: 'Free Course',
-  el: 'card-free-course',
-  fallbackEl: 'resource-section'
-},
-'free course': {
-  card: 'Free Course',
-  el: 'card-free-course',
-  fallbackEl: 'resource-section'
+  'free-course': {
+    card: 'Free Course',
+    el: 'card-free-course',
+    fallbackEl: 'resource-section'
+  },
+  'free course': {
+    card: 'Free Course',
+    el: 'card-free-course',
+    fallbackEl: 'resource-section'
+  }
 };
-
 export default function App() {
   const { settings, cards, versions, isVerified, isAdmin, authModalOpen, setAuthModalOpen } = useSite();
   const isDesktop = useMedia('(min-width: 1024px)');
