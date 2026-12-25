@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Home,
   Globe,
+  BookOpen,
   Smartphone,
   Bot,
   ShieldCheck,
@@ -34,6 +35,7 @@ import {
 const NAV_ITEMS = [
   { name: 'Home', icon: Home },
   { name: 'Free Web', icon: Globe },
+  { name: 'Free Course', icon: BookOpen },
   { name: 'APK', icon: Smartphone },
   { name: 'BOT', icon: Bot },
   { name: 'API', icon: KeyRound },
@@ -44,6 +46,7 @@ const NAV_ITEMS = [
 const MOBILE_DRAWER_ITEMS = [
   { name: 'Home', label: 'Home', icon: Home },
   { name: 'Free Web', label: 'Free Website', icon: Globe },
+  { name: 'Free Course', label: 'Free Course', icon: BookOpen },
   { name: 'APK', label: 'APK Building', icon: Smartphone },
   { name: 'BOT', label: 'Bot Making', icon: Bot },
   { name: 'Security', label: 'Security', icon: ShieldCheck },
