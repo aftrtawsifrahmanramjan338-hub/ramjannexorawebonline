@@ -84,7 +84,7 @@ export default async function handler(req, res) {
     switch (action) {
       case 'save_settings': {
         const allowed = {
-          brand_name: payload.brand_name,
+          brand_name: payload.RAMJAN,
           tagline: payload.tagline,
           hero_eyebrow: payload.hero_eyebrow,
           role_text: payload.role_text,
