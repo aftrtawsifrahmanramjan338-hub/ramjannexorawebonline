@@ -21,6 +21,7 @@ const DiamondDivider = () => (
 
 const SLUG_TO_CLASS = {
   'free-website': 'card-resource',
+  'free-course': 'card-resource',
   'apk-building': 'apk-card',
   'bot-making': 'bot-card',
   security: 'security-card',
@@ -31,6 +32,7 @@ const SLUG_TO_CLASS = {
 
 const SLUG_TO_ELEMENT_ID = {
   'free-website': 'card-free-website',
+  'free-course': 'card-free-course',
   'apk-building': 'card-apk',
   'bot-making': 'card-bot',
   security: 'card-security',
@@ -41,6 +43,7 @@ const SLUG_TO_ELEMENT_ID = {
 
 const SLUG_TO_HIGHLIGHT_KEY = {
   'free-website': 'Free Web',
+  'free-course': 'Free Course',
   'apk-building': 'APK',
   'bot-making': 'BOT',
   security: 'Security',
@@ -51,6 +54,7 @@ const SLUG_TO_HIGHLIGHT_KEY = {
 
 const SLUG_TO_CATEGORY_HEADER = {
   'free-website': 'RESOURCE',
+  'free-course': 'COURSE',
   'apk-building': 'APK',
   'bot-making': 'BOT',
   security: 'SECURITY',
