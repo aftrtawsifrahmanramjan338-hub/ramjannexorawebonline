@@ -66,6 +66,7 @@ export default function LightningCursor() {
     let dirtyHover = false;
 
     const bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+
     const expandBounds = (x, y, pad) => {
       if (x - pad < bounds.x0) bounds.x0 = x - pad;
       if (y - pad < bounds.y0) bounds.y0 = y - pad;
@@ -77,14 +78,17 @@ export default function LightningCursor() {
       if (pts.length < 2 || alpha <= 0.01) return;
       const pad = w * 2.5 + 2;
       for (let i = 0; i < pts.length; i++) expandBounds(pts[i].x, pts[i].y, pad);
+
       const passes = [
         [w * 5, `rgba(${C_DEEP}, ${0.16 * alpha})`],
         [w * 2.6, `rgba(${C_MID}, ${0.42 * alpha})`],
         [w * 1.1, `rgba(${C_LIGHT}, ${0.9 * alpha})`],
         [w * 0.45, `rgba(255, 255, 255, ${alpha})`],
       ];
+
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
+
       for (const [lw, color] of passes) {
         ctx.lineWidth = lw;
         ctx.strokeStyle = color;
@@ -125,59 +129,96 @@ export default function LightningCursor() {
       bounds.x1 = bounds.y1 = -Infinity;
     };
 
+    // Dynamic Neon Energy Cursor
     const drawCursorArrow = (now) => {
       const { x, y } = pointer;
-      const pulse = 0.85 + 0.15 * Math.sin(now / 90);
-      scale += ((hovered ? 1.3 : 1) - scale) * 0.2;
-      const s = scale;
-      const r = 30 * s * pulse;
-      const gx = x + 5 * s;
-      const gy = y + 11 * s;
-      expandBounds(gx, gy, r + 2);
-      expandBounds(x + 4 * s, y + 12 * s, 20 * s + 6);
+      const pulse = 0.9 + 0.1 * Math.sin(now / 120);
+      const rotation = now / 550;
 
-      const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
-      grad.addColorStop(0, `rgba(${C_LIGHT}, 0.55)`);
-      grad.addColorStop(0.45, `rgba(${C_MID}, 0.2)`);
-      grad.addColorStop(1, `rgba(${C_DEEP}, 0)`);
-      ctx.fillStyle = grad;
+      scale += ((hovered ? 1.35 : 1) - scale) * 0.16;
+
+      const s = scale;
+      const r = 27 * s * pulse;
+
+      expandBounds(x, y, r + 15);
+
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, r + 12);
+      glow.addColorStop(0, 'rgba(157,184,255,0.35)');
+      glow.addColorStop(0.5, 'rgba(0,242,254,0.14)');
+      glow.addColorStop(1, 'rgba(0,242,254,0)');
+
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(gx, gy, r, 0, Math.PI * 2);
+      ctx.arc(x, y, r + 12, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(s, s);
+
+      // Rotating energy rings
+      ctx.rotate(rotation);
+
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(11, 14);
-      ctx.lineTo(5.5, 14);
-      ctx.lineTo(9, 24);
-      ctx.lineTo(-2.5, 8.5);
-      ctx.lineTo(3.3, 8.5);
-      ctx.closePath();
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = `rgba(${C_MID}, 0.35)`;
-      ctx.stroke();
+      ctx.arc(0, 0, 15, 0.3, Math.PI * 1.55);
+      ctx.strokeStyle = 'rgba(0,242,254,0.95)';
       ctx.lineWidth = 2;
-      ctx.strokeStyle = `rgba(${C_LIGHT}, 0.95)`;
       ctx.stroke();
-      const fillGrad = ctx.createLinearGradient(0, 0, 0, 24);
-      fillGrad.addColorStop(0, '#ffffff');
-      fillGrad.addColorStop(1, '#C4D5FF');
-      ctx.fillStyle = fillGrad;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, Math.PI * 1.65, Math.PI * 2.25);
+      ctx.strokeStyle = 'rgba(157,184,255,0.85)';
+      ctx.stroke();
+
+      // Orbit particles
+      for (let i = 0; i < 3; i++) {
+        const a = rotation * 1.8 + i * Math.PI * 2 / 3;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 20, Math.sin(a) * 20, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#00F2FE';
+        ctx.fill();
+      }
+
+      ctx.rotate(-rotation);
+
+      // Central diamond pointer
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 15);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+
+      ctx.shadowColor = '#00F2FE';
+      ctx.shadowBlur = 15;
+      ctx.fillStyle = '#9DB8FF';
       ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+
+      // Center energy core
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.5 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+
       ctx.restore();
     };
 
     const tick = (now) => {
       raf = 0;
+
       if (dirtyHover) {
         dirtyHover = false;
         const t = pendingTarget;
         hovered = t?.closest ? t.closest(INTERACTIVE_SELECTOR) : null;
-        textTarget = !!(t?.closest && t.closest('textarea, input[type="text"], input[type="password"], input[type="search"], input[type="url"], input[type="email"], input[type="number"], [contenteditable="true"]'));
+        textTarget = !!(
+          t?.closest &&
+          t.closest('textarea, input[type="text"], input[type="password"], input[type="search"], input[type="url"], input[type="email"], input[type="number"], [contenteditable="true"]')
+        );
       }
 
       clearBounds();
@@ -194,16 +235,29 @@ export default function LightningCursor() {
         const pts = [{ x: pointer.x, y: pointer.y }];
         for (let i = trail.length - 1; i >= 0; i--) pts.push(trail[i]);
         const n = pts.length - 1;
+
         for (let i = 0; i < n; i++) {
           const frac = 1 - i / n;
-          const seg = makeBolt(pts[i], pts[i + 1], Math.min(26, 5 + speed * 1.3) * (0.4 + frac * 0.8), 2);
+          const seg = makeBolt(
+            pts[i],
+            pts[i + 1],
+            Math.min(26, 5 + speed * 1.3) * (0.4 + frac * 0.8),
+            2
+          );
           drawBolt(seg, frac * 0.95, 1.5 * (0.35 + frac * 0.65));
         }
+
         if (speed > 5 && Math.random() < 0.4) {
           const p = trail[Math.floor(Math.random() * trail.length)];
           const ang = Math.random() * Math.PI * 2;
           const dist = 24 + Math.random() * 46;
-          spawnBolt(p, { x: p.x + Math.cos(ang) * dist, y: p.y + Math.sin(ang) * dist }, 150, 0.8, dist * 0.5);
+          spawnBolt(
+            p,
+            { x: p.x + Math.cos(ang) * dist, y: p.y + Math.sin(ang) * dist },
+            150,
+            0.8,
+            dist * 0.5
+          );
         }
       }
 
@@ -211,9 +265,13 @@ export default function LightningCursor() {
         lastAmbient = now;
         const ang = Math.random() * Math.PI * 2;
         const dist = 16 + Math.random() * 20;
+
         spawnBolt(
           { x: pointer.x, y: pointer.y },
-          { x: pointer.x + Math.cos(ang) * dist, y: pointer.y + Math.sin(ang) * dist },
+          {
+            x: pointer.x + Math.cos(ang) * dist,
+            y: pointer.y + Math.sin(ang) * dist,
+          },
           110,
           0.7,
           dist * 0.55
@@ -223,17 +281,36 @@ export default function LightningCursor() {
       if (pointer.inside && hovered && now - lastHoverSpark > 65) {
         lastHoverSpark = now;
         const rect = hovered.getBoundingClientRect();
+
         if (rect.width > 0 && rect.height > 0) {
           const edge = Math.floor(Math.random() * 4);
           const u = Math.random();
-          const tx = edge === 0 || edge === 2 ? rect.left + u * rect.width : edge === 1 ? rect.right : rect.left;
-          const ty = edge === 0 ? rect.top : edge === 1 || edge === 3 ? rect.top + u * rect.height : rect.bottom;
+          const tx = edge === 0 || edge === 2
+            ? rect.left + u * rect.width
+            : edge === 1 ? rect.right : rect.left;
+
+          const ty = edge === 0
+            ? rect.top
+            : edge === 1 || edge === 3
+              ? rect.top + u * rect.height
+              : rect.bottom;
+
           const d = Math.hypot(tx - pointer.x, ty - pointer.y);
-          if (d < 190) spawnBolt({ x: pointer.x, y: pointer.y }, { x: tx, y: ty }, 120, 0.9, d * 0.4);
+
+          if (d < 190) {
+            spawnBolt(
+              { x: pointer.x, y: pointer.y },
+              { x: tx, y: ty },
+              120,
+              0.9,
+              d * 0.4
+            );
+          }
         }
       }
 
       bolts = bolts.filter((b) => now - b.born < b.life);
+
       for (const b of bolts) {
         const p = (now - b.born) / b.life;
         const flicker = 0.65 + Math.random() * 0.35;
@@ -241,6 +318,7 @@ export default function LightningCursor() {
       }
 
       rings = rings.filter((r) => now - r.born < 360);
+
       for (const r of rings) {
         const p = (now - r.born) / 360;
         ctx.lineWidth = 2.2 * (1 - p) + 0.4;
@@ -251,7 +329,10 @@ export default function LightningCursor() {
         expandBounds(r.x, r.y, 6 + p * 58 + 4);
       }
 
-      if (pointer.inside && pointer.seen && !textTarget) drawCursorArrow(now);
+      if (pointer.inside && pointer.seen && !textTarget) {
+        drawCursorArrow(now);
+      }
+
       ctx.globalCompositeOperation = 'source-over';
 
       if (pointer.inside || bolts.length || rings.length || trail.length) {
@@ -274,11 +355,14 @@ export default function LightningCursor() {
       pointer.y = e.clientY;
       pointer.inside = true;
       pointer.seen = true;
+
       const last = trail[trail.length - 1];
+
       if (!last || Math.hypot(last.x - e.clientX, last.y - e.clientY) > 5) {
         trail.push({ x: e.clientX, y: e.clientY, t: performance.now() });
         if (trail.length > 26) trail.shift();
       }
+
       pendingTarget = e.target;
       dirtyHover = true;
       ensureLoop();
@@ -287,11 +371,23 @@ export default function LightningCursor() {
     const onDown = (e) => {
       const origin = { x: e.clientX, y: e.clientY };
       const base = Math.random() * Math.PI * 2;
+
       for (let i = 0; i < 9; i++) {
         const ang = base + (i / 9) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
         const dist = 46 + Math.random() * 78;
-        spawnBolt(origin, { x: origin.x + Math.cos(ang) * dist, y: origin.y + Math.sin(ang) * dist }, 260, 1.15, dist * 0.5);
+
+        spawnBolt(
+          origin,
+          {
+            x: origin.x + Math.cos(ang) * dist,
+            y: origin.y + Math.sin(ang) * dist,
+          },
+          260,
+          1.15,
+          dist * 0.5
+        );
       }
+
       rings.push({ x: origin.x, y: origin.y, born: performance.now() });
       ensureLoop();
     };
@@ -323,7 +419,9 @@ export default function LightningCursor() {
       if (active) return;
       active = true;
       resize();
+
       html.classList.add('lightning-cursor-on');
+
       window.addEventListener('resize', resize);
       window.addEventListener('mousemove', onMove, { passive: true });
       window.addEventListener('mousedown', onDown, { passive: true });
@@ -335,18 +433,22 @@ export default function LightningCursor() {
     const disable = () => {
       if (!active) return;
       active = false;
+
       html.classList.remove('lightning-cursor-on');
+
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mousedown', onDown);
       document.documentElement.removeEventListener('mouseleave', onLeave);
       document.documentElement.removeEventListener('mouseenter', onEnter);
       document.removeEventListener('visibilitychange', onVis);
+
       cancelAnimationFrame(raf);
       running = false;
       trail = [];
       bolts = [];
       rings = [];
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
 
@@ -354,7 +456,9 @@ export default function LightningCursor() {
       if (mqFine.matches && !mqReduced.matches) enable();
       else disable();
     };
+
     sync();
+
     mqFine.addEventListener('change', sync);
     mqReduced.addEventListener('change', sync);
 
@@ -369,7 +473,14 @@ export default function LightningCursor() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2147483646 }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        zIndex: 2147483646,
+      }}
     />
   );
 }
