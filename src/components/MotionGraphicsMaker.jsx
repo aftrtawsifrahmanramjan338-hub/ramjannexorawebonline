@@ -28,6 +28,7 @@ import {
   makeClaudePrompt,
   parseSrt,
   validateMotionProject,
+  parseMotionJson,
   formatTime,
 } from '../lib/motionGraphics';
 import { useSite } from '../context/SiteContext';
@@ -393,11 +394,8 @@ export default function MotionGraphicsMaker({ onBack }) {
       setError('');
       setNotice('');
 
-      const extractedJson = extractJsonObject(jsonText);
-
-      const rawData = JSON.parse(extractedJson);
-
-      const parsed = validateMotionProject(rawData);
+      const rawData = parseMotionJson(jsonText);
+      const parsed = validateMotionProject(rawData, assets);
 
       if (!Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
         throw new Error('JSON-এ কোনো valid Scene পাওয়া যায়নি।');
