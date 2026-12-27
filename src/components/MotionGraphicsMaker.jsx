@@ -1,3 +1,5 @@
+import PremiumPreview from './PremiumPreview';
+import { normalizePremium, premiumPrompt, drawPremium, dimensions, loadMedia } from '../lib/motionPremium';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -28,7 +30,6 @@ import {
   makeClaudePrompt,
   parseSrt,
   validateMotionProject,
-  parseMotionJson,
   formatTime,
 } from '../lib/motionGraphics';
 import { useSite } from '../context/SiteContext';
@@ -67,12 +68,16 @@ function extractJsonObject(input) {
     .trim();
 
   // Find the first JSON object.
-  const start = raw.indexOf('{');
+  const objectStart = raw.indexOf('{');
+  const arrayStart = raw.indexOf('[');
+  const start = objectStart < 0 ? arrayStart : arrayStart < 0 ? objectStart : Math.min(objectStart, arrayStart);
 
   if (start === -1) {
     throw new Error('কোনো JSON Object পাওয়া যায়নি। সম্পূর্ণ JSON Paste করুন।');
   }
 
+  const open = raw[start];
+  const close = open === '[' ? ']' : '}';
   let depth = 0;
   let inString = false;
   let escaped = false;
@@ -96,9 +101,9 @@ function extractJsonObject(input) {
 
     if (char === '"') {
       inString = true;
-    } else if (char === '{') {
+    } else if (char === open) {
       depth++;
-    } else if (char === '}') {
+    } else if (char === close) {
       depth--;
 
       if (depth === 0) {
@@ -129,6 +134,8 @@ export default function MotionGraphicsMaker({ onBack }) {
   const [aspectRatio, setAspectRatio] = useState('16:9');
 
   const [assets, setAssets] = useState([]);
+  const [localMode, setLocalMode] = useState(true);
+  const [theme, setTheme] = useState('midnight');
   const [musicTracks, setMusicTracks] = useState([]);
   const [selectedMusicId, setSelectedMusicId] = useState('');
 
@@ -164,10 +171,10 @@ export default function MotionGraphicsMaker({ onBack }) {
       (s) => playhead >= s.startMs && playhead < s.endMs
     );
 
-    return index < 0 ? 0 : index;
+    return index;
   }, [scenes, playhead]);
 
-  const currentScene = scenes[currentSceneIndex] || DEFAULT_SCENE;
+  const currentScene = scenes.find(s=>playhead>=s.startMs&&playhead<s.endMs) || null;
   const selected = scenes[selectedScene] || scenes[0] || DEFAULT_SCENE;
 
   const voiceAsset = assets.find((a) => a.kind === 'audio');
@@ -178,22 +185,10 @@ export default function MotionGraphicsMaker({ onBack }) {
 
   useEffect(() => {
     if (!playing) return undefined;
-
-    timerRef.current = window.setInterval(() => {
-      setPlayhead((value) => {
-        const next = value + 100;
-
-        if (next >= duration) {
-          setPlaying(false);
-          return 0;
-        }
-
-        return next;
-      });
-    }, 100);
-
-    return () => window.clearInterval(timerRef.current);
-  }, [playing, duration]);
+    let frame, last=performance.now();
+    const tick=now=>{const delta=now-last;last=now;setPlayhead(v=>{const next=v+delta;if(next>=duration){setPlaying(false);return duration;}return next;});frame=requestAnimationFrame(tick);};
+    frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);
+  },[playing,duration]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -208,22 +203,8 @@ export default function MotionGraphicsMaker({ onBack }) {
   }, [voiceAsset?.url, selectedMusic?.audio_url]);
 
   useEffect(() => {
-    if (!playing) return;
-
-    [audioRef.current, musicRef.current].forEach((player) => {
-      if (player && player.src) {
-        player.currentTime = playhead / 1000;
-        player.play().catch(() => {});
-      }
-    });
-  }, [playing, voiceAsset?.url, selectedMusic?.audio_url]);
-
-  useEffect(() => {
-    if (!playing) {
-      audioRef.current?.pause();
-      musicRef.current?.pause();
-    }
-  }, [playing]);
+    [audioRef.current,musicRef.current].forEach(player=>{if(!player?.src)return;const t=playhead/1000;if(Math.abs(player.currentTime-t)>.35)player.currentTime=t;if(playing&&player.paused)player.play().catch(()=>{});if(!playing&&!player.paused)player.pause();});
+  },[playing,playhead,voiceAsset?.url,selectedMusic?.audio_url]);
 
   const handleUpload = async (event) => {
     const files = Array.from(event.target.files || []);
@@ -232,13 +213,13 @@ export default function MotionGraphicsMaker({ onBack }) {
 
     if (!files.length) return;
 
-    if (!user || !session?.access_token) {
+    if (!localMode && (!user || !session?.access_token)) {
       setError('ফাইল আপলোড করতে আগে Login করুন।');
       setAuthModalOpen?.(true);
       return;
     }
 
-    if (!isVerified) {
+    if (!localMode && !isVerified) {
       setError('ফাইল আপলোডের জন্য Verified account প্রয়োজন।');
       return;
     }
@@ -257,11 +238,12 @@ export default function MotionGraphicsMaker({ onBack }) {
           ? await file.text()
           : '';
 
-        const meta = await uploadMotionAsset(file);
+        const kind = /\.(srt|txt)$/i.test(file.name) ? 'subtitle' : file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'file';
+        const meta = localMode ? { name:file.name, kind, url:URL.createObjectURL(file), bytes:file.size, local:true } : await uploadMotionAsset(file);
 
         added.push(meta);
 
-        if (supabase) {
+        if (!localMode && supabase) {
           const { error: dbError } = await supabase
             .from('motion_assets')
             .insert({
@@ -359,7 +341,7 @@ export default function MotionGraphicsMaker({ onBack }) {
 
   const buildPrompt = () => {
     try {
-      const prompt = makeClaudePrompt({
+      const prompt = premiumPrompt({
         title,
         brief,
         script,
@@ -394,8 +376,12 @@ export default function MotionGraphicsMaker({ onBack }) {
       setError('');
       setNotice('');
 
-      const rawData = parseMotionJson(jsonText);
-      const parsed = validateMotionProject(rawData, assets);
+      const input = jsonText.trim();
+      const extractedJson = input.startsWith('[') ? input.replace(/^```(?:json)?\s*/i,'').replace(/\s*```\s*$/i,'') : extractJsonObject(input);
+
+      const rawData = JSON.parse(extractedJson);
+
+      const { project: parsed, warnings } = normalizePremium(rawData, assets);
 
       if (!Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
         throw new Error('JSON-এ কোনো valid Scene পাওয়া যায়নি।');
@@ -414,7 +400,7 @@ export default function MotionGraphicsMaker({ onBack }) {
       setError('');
 
       setNotice(
-        `${parsed.scenes.length}টি Scene সফলভাবে Import হয়েছে!`
+        `${parsed.scenes.length}টি Scene সফলভাবে Import হয়েছে! ${warnings.join(" ")}`
       );
 
       setActiveTab('edit');
@@ -467,6 +453,7 @@ export default function MotionGraphicsMaker({ onBack }) {
   };
 
   const saveProject = async () => {
+    if (assets.some(a=>a.local)) { setError('Local assets cloud project-এ স্থায়ী হবে না। Cloud save করতে আগে Cloud mode-এ assets upload করুন।'); return; }
     if (!user || !supabase) {
       setError('Project Save করতে Login এবং Supabase connection প্রয়োজন।');
       setAuthModalOpen?.(true);
@@ -485,6 +472,7 @@ export default function MotionGraphicsMaker({ onBack }) {
       aspectRatio,
       assets,
       selectedMusicId,
+      theme,
       scenes,
     };
 
@@ -580,6 +568,7 @@ export default function MotionGraphicsMaker({ onBack }) {
     setSrtText(p.srtText || '');
     setAspectRatio(p.aspectRatio || '16:9');
     setSelectedMusicId(p.selectedMusicId || '');
+    setTheme(p.theme || 'midnight');
     setAssets(p.assets || []);
     setScenes(p.scenes || [DEFAULT_SCENE]);
     setSelectedScene(0);
@@ -592,264 +581,25 @@ export default function MotionGraphicsMaker({ onBack }) {
   };
 
   const exportWebM = async () => {
-    const canvas = canvasRef.current;
-
-    if (!canvas || !window.MediaRecorder) {
-      setError('এই Browser-এ WebM export support নেই।');
-      return;
-    }
-
-    setBusy(true);
-    setError('');
-    setNotice('ভিডিও Render হচ্ছে… Tab খোলা রাখুন।');
-
-    const ratio =
-      aspectRatio === '9:16'
-        ? [720, 1280]
-        : aspectRatio === '1:1'
-          ? [1080, 1080]
-          : aspectRatio === '4:5'
-            ? [864, 1080]
-            : [1920, 1080];
-
-    canvas.width = ratio[0];
-    canvas.height = ratio[1];
-
-    const ctx = canvas.getContext('2d');
-    const stream = canvas.captureStream(30);
-
-    let audioContext;
-    let audioDestination;
-
-    const exportPlayers = [];
-
+    if (!window.MediaRecorder) {setError('এই browser WebM export support করে না।');return;}
+    setBusy(true);setError('');setNotice('Rendering… Tab খোলা রাখুন।');setPlaying(false);
+    let ac,stream,raf,players=[];
     try {
-      const sources = [
-        voiceAsset?.url,
-        selectedMusic?.audio_url,
-      ].filter(Boolean);
-
-      if (sources.length) {
-        audioContext = new AudioContext();
-
-        audioDestination =
-          audioContext.createMediaStreamDestination();
-
-        sources.forEach((url) => {
-          const player = new Audio();
-
-          player.crossOrigin = 'anonymous';
-          player.src = url;
-          player.preload = 'auto';
-
-          const source =
-            audioContext.createMediaElementSource(player);
-
-          source.connect(audioDestination);
-          source.connect(audioContext.destination);
-
-          exportPlayers.push(player);
-        });
-
-        audioDestination.stream
-          .getAudioTracks()
-          .forEach((track) => stream.addTrack(track));
-      }
-    } catch {
-      // Export can continue silently if browser blocks cross-origin audio capture.
-    }
-
-    const mimeType = MediaRecorder.isTypeSupported(
-      'video/webm;codecs=vp9'
-    )
-      ? 'video/webm;codecs=vp9'
-      : 'video/webm';
-
-    let recorder;
-
-    try {
-      recorder = new MediaRecorder(stream, { mimeType });
-    } catch (e) {
-      setBusy(false);
-      setError(e.message || 'WebM Recorder চালু করা যায়নি।');
-      return;
-    }
-
-    const chunks = [];
-
-    recorder.ondataavailable = (event) => {
-      if (event.data.size) chunks.push(event.data);
-    };
-
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: 'video/webm' });
-      const url = URL.createObjectURL(blob);
-
-      const a = document.createElement('a');
-      a.href = url;
-
-      a.download = `${(title || 'motion-project').replace(
-        /[^a-z0-9-_]/gi,
-        '-'
-      )}.webm`;
-
-      a.click();
-
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-      setBusy(false);
-
-      setNotice(
-        'WebM Export সম্পন্ন। MP4 export পরবর্তী ধাপে যুক্ত করা যাবে।'
-      );
-
-      exportPlayers.forEach((player) => player.pause());
-
-      if (audioContext) {
-        audioContext.close().catch(() => {});
-      }
-    };
-
-    const start = performance.now();
-
-    exportPlayers.forEach((player) => {
-      player.currentTime = 0;
-      player.play().catch(() => {});
-    });
-
-    recorder.start();
-
-    const draw = (now) => {
-      const ms = now - start;
-
-      const scene =
-        scenes.find(
-          (s) => ms >= s.startMs && ms < s.endMs
-        ) || scenes[scenes.length - 1];
-
-      const progress = Math.min(
-        1,
-        Math.max(
-          0,
-          (ms - scene.startMs) /
-            Math.max(1, scene.endMs - scene.startMs)
-        )
-      );
-
-      ctx.fillStyle = '#061226';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const glow = ctx.createRadialGradient(
-        canvas.width * 0.5,
-        canvas.height * 0.45,
-        10,
-        canvas.width * 0.5,
-        canvas.height * 0.45,
-        canvas.width * 0.7
-      );
-
-      glow.addColorStop(0, '#12354a');
-      glow.addColorStop(1, '#061226');
-
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = scene.accent || '#00E5C3';
-
-      ctx.fillRect(
-        canvas.width * 0.08,
-        canvas.height * 0.18,
-        canvas.width * 0.12,
-        Math.max(5, canvas.height * 0.008)
-      );
-
-      ctx.globalAlpha = 1;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      ctx.fillStyle = scene.accent || '#00E5C3';
-
-      ctx.font = `700 ${Math.round(
-        canvas.width * 0.024
-      )}px Arial`;
-
-      ctx.fillText(
-        scene.title || 'MOTION GRAPHICS',
-        canvas.width / 2,
-        canvas.height * 0.34
-      );
-
-      const fontSize = Math.round(canvas.width * 0.055);
-
-      ctx.fillStyle = scene.color || '#EAF7FF';
-      ctx.font = `800 ${fontSize}px Arial`;
-
-      const words = String(scene.text || '').split(/\s+/);
-      const lines = [];
-
-      let line = '';
-
-      words.forEach((word) => {
-        const test = line ? `${line} ${word}` : word;
-
-        if (
-          ctx.measureText(test).width >
-            canvas.width * 0.82 &&
-          line
-        ) {
-          lines.push(line);
-          line = word;
-        } else {
-          line = test;
-        }
-      });
-
-      if (line) lines.push(line);
-
-      const lineHeight = fontSize * 1.22;
-
-      const top =
-        canvas.height * 0.52 -
-        ((lines.length - 1) * lineHeight) / 2;
-
-      lines.slice(0, 5).forEach((item, i) => {
-        ctx.fillText(
-          item,
-          canvas.width / 2,
-          top + i * lineHeight
-        );
-      });
-
-      ctx.globalAlpha = 0.7;
-      ctx.fillStyle = '#9CB5C9';
-
-      ctx.font = `500 ${Math.round(
-        canvas.width * 0.012
-      )}px Arial`;
-
-      ctx.fillText(
-        `${title}  •  ${formatTime(ms)}`,
-        canvas.width / 2,
-        canvas.height * 0.9
-      );
-
-      ctx.globalAlpha = 1;
-
-      setPlayhead(ms);
-
-      if (ms < duration) {
-        requestAnimationFrame(draw);
-      } else {
-        recorder.stop();
-      }
-    };
-
-    requestAnimationFrame(draw);
+      const canvas=canvasRef.current;[canvas.width,canvas.height]=dimensions[aspectRatio];const ctx=canvas.getContext('2d');
+      const media=new Map();
+      await Promise.all([...new Set(scenes.map(s=>s.assetUrl).filter(Boolean))].map(async url=>{const asset=assets.find(a=>a.url===url);if(asset?.kind==='video'){const v=document.createElement('video');v.crossOrigin='anonymous';v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;await new Promise((resolve,reject)=>{v.onloadeddata=resolve;v.onerror=reject;});media.set(url,v);}else{media.set(url,await loadMedia(url));}}));
+      stream=canvas.captureStream(30);
+      const sources=[voiceAsset?.url,selectedMusic?.audio_url].filter(Boolean);
+      if(sources.length){ac=new AudioContext();const dest=ac.createMediaStreamDestination();for(const url of sources){const a=new Audio();a.crossOrigin='anonymous';a.preload='auto';a.src=url;const node=ac.createMediaElementSource(a);node.connect(dest);players.push(a);}dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));await ac.resume();}
+      const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm';const recorder=new MediaRecorder(stream,{mimeType:mime});const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};const done=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=reject;});
+      const start=performance.now();players.forEach(a=>{a.currentTime=0;a.play().catch(()=>{});});recorder.start();let lastVideo=null;
+      await new Promise(resolve=>{const frame=now=>{const ms=Math.min(duration,now-start);const scene=scenes.find(s=>ms>=s.startMs&&ms<s.endMs);const m=media.get(scene?.assetUrl);if(lastVideo!==m){lastVideo?.pause();lastVideo=m?.tagName==='VIDEO'?m:null;if(lastVideo){lastVideo.currentTime=0;lastVideo.play().catch(()=>{});}}drawPremium(ctx,scene,ms,theme,m);setPlayhead(ms);if(ms<duration)raf=requestAnimationFrame(frame);else resolve();};raf=requestAnimationFrame(frame);});
+      recorder.stop();await done;const url=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));const a=document.createElement('a');a.href=url;a.download=(title||'motion-project').replace(/[^a-z0-9-_]/gi,'-')+'.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);setNotice('WebM Export সম্পন্ন।');
+    } catch(e){setError('Export ব্যর্থ: '+(e.message||'Media/CORS/browser error'));} finally{cancelAnimationFrame(raf);players.forEach(a=>a.pause());stream?.getTracks().forEach(t=>t.stop());ac?.close().catch(()=>{});setBusy(false);}
   };
 
   return (
-    <div className="relative z-30 min-h-screen bg-[#050b17] px-3 py-5 text-white sm:px-6 sm:py-8">
+    <div className="relative z-30 min-h-screen bg-[radial-gradient(ellipse_at_top,#12233d_0%,#050b17_55%)] px-3 py-5 text-white sm:px-6 sm:py-8">
       <div className="mx-auto max-w-[1500px]">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -865,6 +615,7 @@ export default function MotionGraphicsMaker({ onBack }) {
               <h1 className="mt-1 text-2xl font-black sm:text-3xl">
                 Motion Graphics Maker
               </h1>
+              <p className="mt-2 text-xs tracking-widest text-slate-400">PREMIUM WORKSPACE / V2 • AI → TIMELINE → EXPORT</p>
             </div>
           </div>
 
@@ -1028,10 +779,10 @@ export default function MotionGraphicsMaker({ onBack }) {
 
               <p className="mb-4 text-sm leading-6 text-slate-400">
                 Logo, images, voice/audio, video reference এবং SRT আপলোড করুন।
-                Upload করতে Login এবং verified account লাগবে। প্রতিটি ফাইল
-                সর্বোচ্চ 90 MB।
+                Local mode-এ Login ছাড়াই এই session-এ কাজ করুন। Cloud mode-এ Login ও verified account লাগবে।
               </p>
 
+              <label className="mb-3 flex items-center gap-2 text-sm text-cyan-200"><input type="checkbox" checked={localMode} onChange={e=>setLocalMode(e.target.checked)} /> Free local session (ফাইল reload-এর পর আবার দিতে হবে)</label>
               <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-cyan-300/35 bg-cyan-300/[.04] p-5 text-center hover:bg-cyan-300/[.08]">
                 <Upload className="mb-2 text-cyan-300" size={28} />
                 <b>Choose multiple assets</b>
@@ -1205,7 +956,7 @@ export default function MotionGraphicsMaker({ onBack }) {
 
                   <button
                     className={buttonStyle}
-                    onClick={() => setPlaying((v) => !v)}
+                    onClick={() => { if(playhead>=duration)setPlayhead(0);setPlaying((v) => !v); }}
                   >
                     {playing ? <Pause size={15} /> : <Play size={15} />}
                     {playing ? 'Pause' : 'Play'}
@@ -1213,49 +964,7 @@ export default function MotionGraphicsMaker({ onBack }) {
                 </div>
               </div>
 
-              <div
-                className="mx-auto flex w-full items-center justify-center overflow-hidden rounded-xl bg-[#020711] p-3"
-                style={{
-                  maxWidth: aspectRatio === '9:16' ? 440 : 900,
-                }}
-              >
-                <div
-                  className="relative flex w-full items-center justify-center overflow-hidden rounded-lg border border-cyan-300/15 bg-[radial-gradient(ellipse_at_50%_45%,#12384a_0%,#071629_55%,#040a14_100%)] px-5 text-center"
-                  style={{
-                    aspectRatio: aspectRatio.replace(':', ' / '),
-                  }}
-                >
-                  <div className="absolute left-[9%] top-[17%] h-1 w-20 rounded bg-emerald-300 shadow-[0_0_24px_#00e5c3]" />
-
-                  <div className="relative z-10 max-w-[84%]">
-                    <div className="mb-5 text-[clamp(9px,1.2vw,14px)] font-black tracking-[.3em] text-emerald-300">
-                      {currentScene.title || 'MOTION GRAPHICS'}
-                    </div>
-
-                    {currentScene.assetUrl && (
-                      <img
-                        src={currentScene.assetUrl}
-                        alt="Scene asset"
-                        className="mx-auto mb-4 max-h-36 max-w-full rounded-xl object-contain"
-                      />
-                    )}
-
-                    <div
-                      className="whitespace-pre-wrap break-words text-[clamp(20px,4vw,52px)] font-black leading-[1.12]"
-                      style={{
-                        color: currentScene.color || '#EAF7FF',
-                        textShadow: '0 4px 30px rgba(0,229,195,.18)',
-                      }}
-                    >
-                      {currentScene.text}
-                    </div>
-                  </div>
-
-                  <div className="absolute bottom-[8%] text-[10px] font-semibold tracking-widest text-slate-400">
-                    {title.toUpperCase()}
-                  </div>
-                </div>
-              </div>
+              <PremiumPreview scene={currentScene} playhead={playhead} aspectRatio={aspectRatio} assets={assets} theme={theme} setTheme={setTheme} playing={playing} />
 
               <div className="mt-4 flex items-center gap-3">
                 <span className="text-xs text-slate-400">
@@ -1267,7 +976,7 @@ export default function MotionGraphicsMaker({ onBack }) {
                   min="0"
                   max={duration}
                   step="100"
-                  value={playhead}
+                  value={Math.min(duration,playhead)}
                   onChange={(e) => setPlayhead(Number(e.target.value))}
                   className="flex-1 accent-cyan-300"
                 />
@@ -1337,6 +1046,7 @@ export default function MotionGraphicsMaker({ onBack }) {
                 value={selected.text || ''}
                 onChange={(e) => updateScene('text', e.target.value)}
               />
+              <label className="mb-1 mt-3 block text-xs text-slate-400">Supporting text</label><input className={fieldStyle} value={selected.bottom || ''} onChange={e=>updateScene('bottom',e.target.value)} />
 
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div>
@@ -1385,7 +1095,7 @@ export default function MotionGraphicsMaker({ onBack }) {
                 value={selected.animation || 'fade'}
                 onChange={(e) => updateScene('animation', e.target.value)}
               >
-                {['none', 'fade', 'slide-up', 'slide-left', 'zoom-in', 'pop'].map(
+                {['none', 'fade', 'slide-up', 'slide-left', 'slide-right', 'zoom-in', 'pop', 'blur', 'typewriter'].map(
                   (v) => (
                     <option key={v}>{v}</option>
                   )
@@ -1449,9 +1159,7 @@ export default function MotionGraphicsMaker({ onBack }) {
               </button>
 
               <p className="mt-4 text-xs leading-5 text-slate-500">
-                বর্তমান Export হলো basic animated WebM preview renderer.
-                Advanced layer compositing, keyframes, MP4 muxing এবং পূর্ণ
-                audio mix পরবর্তী development phase-এ যোগ হবে।
+                WebM export একই canvas renderer ব্যবহার করে। MP4, keyframes ও advanced audio mix এখনো নেই।
               </p>
             </aside>
           </div>
