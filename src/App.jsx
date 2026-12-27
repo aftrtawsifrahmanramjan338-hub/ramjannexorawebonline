@@ -7,6 +7,7 @@ import { VideoModal } from './components/VideoModal';
 import { MainModal, CommunityPopup } from './components/Modals';
 import AuthModal from './components/AuthModal';
 import AdminVault from './components/AdminVault';
+import MotionGraphicsMaker from './components/MotionGraphicsMaker';
 import SecurityShield from './components/SecurityShield';
 import { useSite } from './context/SiteContext';
 import { ADMIN_PATH } from './lib/supabase';
@@ -119,6 +120,7 @@ export default function App() {
   }, [cards, versions]);
 
   const isVaultRoute = pathname.startsWith(ADMIN_PATH);
+  const isMotionStudioRoute = pathname === '/motion-studio';
 
   const goVault = useCallback(() => {
     window.history.pushState({}, '', ADMIN_PATH);
@@ -199,7 +201,7 @@ export default function App() {
     setVideoPlaying(false);
   }, []);
 
-  if (settings.maintenance_mode && !isAdmin && !isVaultRoute) {
+  if (settings.maintenance_mode && !isAdmin && !isVaultRoute && !isMotionStudioRoute) {
     return (
       <div className="w-full min-h-screen bg-black text-white flex items-center justify-center p-6 relative overflow-hidden">
         <BackgroundShader isDesktop={isDesktop} />
@@ -218,6 +220,11 @@ export default function App() {
     );
   }
 
+  if (isMotionStudioRoute) return (<>
+    <MotionGraphicsMaker onBack={goHome} />
+    <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+  </>);
+
   return (
     <div id="top" className="w-full min-h-screen bg-black text-white flex flex-col relative overflow-x-clip">
       <BackgroundShader isDesktop={isDesktop} />
@@ -230,6 +237,9 @@ export default function App() {
         <>
           {!isDesktop && <MobileScrollThumb />}
 
+          <div className="fixed right-4 top-4 z-[80]">
+            <button type="button" onClick={() => { window.history.pushState({}, '', '/motion-studio'); setPathname('/motion-studio'); window.scrollTo(0, 0); }} className="rounded-full border border-cyan-300/40 bg-[#07172b]/90 px-4 py-2 text-xs font-black text-cyan-200 shadow-lg shadow-cyan-500/10 backdrop-blur-xl hover:bg-cyan-300/15">✦ Motion Studio</button>
+          </div>
           <div className="relative z-30">
             <HeroSection
               activeTab={activeTab}
