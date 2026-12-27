@@ -11,6 +11,7 @@ import {
   KeyRound,
   Star,
   Monitor,
+  WandSparkles,
   ArrowUpRight,
   ArrowRight,
   Send,
@@ -31,6 +32,12 @@ import {
   TelegramIcon,
   WhatsAppIcon,
 } from './BrandIcons';
+
+function openMotionStudio() {
+  window.history.pushState({}, '', '/motion-studio');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  window.scrollTo(0, 0);
+}
 
 const NAV_ITEMS = [
   { name: 'Home', icon: Home },
@@ -119,6 +126,16 @@ function DesktopTopbar({ activeTab, onNavigate, onOpenVault }) {
               );
             })}
           </nav>
+
+          <button
+            type="button"
+            onClick={openMotionStudio}
+            className="h-[34px] px-3 rounded-full border border-cyan-300/40 bg-[#07172b]/90 text-cyan-200 text-[11px] font-black flex items-center gap-1.5 whitespace-nowrap shadow-lg shadow-cyan-500/10 backdrop-blur-xl hover:bg-cyan-300/15 transition-colors"
+            aria-label="Open Motion Studio"
+          >
+            <WandSparkles size={13} />
+            <span>Motion Studio</span>
+          </button>
 
           {isAdmin && (
             <button
@@ -246,6 +263,19 @@ function MobileDrawer({ activeTab, onSelect, onOpenVault }) {
                       </motion.button>
                     );
                   })}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      openMotionStudio();
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[0.8rem] font-black text-cyan-200 border border-cyan-300/30 bg-cyan-300/[0.08] text-left"
+                  >
+                    <WandSparkles size={16} />
+                    <span>Motion Studio</span>
+                    <ArrowUpRight size={14} className="ml-auto" />
+                  </button>
 
                   <div className="my-2 border-t border-white/10 pt-2 space-y-1.5">
                     {(settings.whatsapp_url || settings.support_telegram_url) && (
@@ -408,6 +438,15 @@ function TabletHeader({ activeTab, onNavigate, onOpenVault }) {
           );
         })}
       </nav>
+      <button
+        type="button"
+        onClick={openMotionStudio}
+        className="h-9 px-3 rounded-full border border-cyan-300/40 bg-[#07172b]/90 text-cyan-200 text-xs font-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+        aria-label="Open Motion Studio"
+      >
+        <WandSparkles size={14} />
+        <span>Motion Studio</span>
+      </button>
       {isAdmin && (
         <button
           type="button"
