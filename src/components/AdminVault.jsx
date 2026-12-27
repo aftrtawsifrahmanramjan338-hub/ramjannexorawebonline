@@ -24,6 +24,7 @@ import {
   EyeOff,
   Mail,
   Sparkles,
+  Music2,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadToCloudinary } from '../lib/cloudinary';
@@ -382,6 +383,8 @@ export default function AdminVault({ onBackHome }) {
   const [pendingReleaseFile, setPendingReleaseFile] = useState(null);
   const [pendingThumbFile, setPendingThumbFile] = useState(null);
   const [uploadStage, setUploadStage] = useState('');
+  const [motionMusic, setMotionMusic] = useState([]);
+  const [motionMusicForm, setMotionMusicForm] = useState({ title: '', mood: 'energetic', audio_url: '', license_name: '', license_url: '', attribution: '', is_active: true });
 
   // API & Tool forms
   const [apiEdit, setApiEdit] = useState(null);
@@ -436,6 +439,25 @@ export default function AdminVault({ onBackHome }) {
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
+
+  const loadMotionMusic = async () => {
+    const { data, error } = await supabase.from('motion_music_library').select('*').order('created_at', { ascending: false });
+    if (error) notify(error.message, false); else setMotionMusic(data || []);
+  };
+  useEffect(() => { if (tab === 'motion' && isAdmin) loadMotionMusic(); }, [tab, isAdmin]);
+  const saveMotionMusic = async () => {
+    try {
+      if (!motionMusicForm.title.trim() || !motionMusicForm.audio_url.trim() || !motionMusicForm.license_name.trim()) throw new Error('Title, Audio URL এবং License Name দিতে হবে।');
+      const payload = { ...motionMusicForm, created_by: profile?.id };
+      const { error } = await supabase.from('motion_music_library').insert(payload);
+      if (error) throw error;
+      setMotionMusicForm({ title: '', mood: 'energetic', audio_url: '', license_name: '', license_url: '', attribution: '', is_active: true });
+      await loadMotionMusic(); notify('Music track added.');
+    } catch (e) { notify(e.message, false); }
+  };
+  const deleteMotionMusic = async (id) => {
+    try { const { error } = await supabase.from('motion_music_library').delete().eq('id', id); if (error) throw error; await loadMotionMusic(); notify('Music track deleted.'); } catch (e) { notify(e.message, false); }
+  };
 
   if (!isAdmin) {
     return <AdminAuthGate onBackHome={onBackHome} />;
@@ -532,6 +554,7 @@ export default function AdminVault({ onBackHome }) {
     { id: 'sections', label: 'Sections & Cards', icon: Layers },
     { id: 'versions', label: 'Versions & Files', icon: Package },
     { id: 'apis', label: 'APIs & Tools', icon: KeyRound },
+    { id: 'motion', label: 'Motion Studio', icon: Music2 },
     { id: 'users', label: 'Users & Security', icon: Users },
   ];
 
@@ -1164,6 +1187,34 @@ export default function AdminVault({ onBackHome }) {
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: MOTION GRAPHICS MANAGER */}
+        {tab === 'motion' && (
+          <div className="space-y-6">
+            <div className="rounded-3xl border border-cyan-300/25 bg-cyan-300/[0.05] p-5 space-y-2">
+              <h2 className="font-['Orbitron'] text-sm font-black text-[#00F2FE]">MOTION GRAPHICS MANAGER</h2>
+              <p className="text-xs leading-6 text-[#C4D5FF]/80">Manage background music for Motion Studio. Add only tracks whose license permits your intended use. Keep the license name and source URL for verification; AI selection does not make unlicensed music copyright-free.</p>
+              <a href="/motion-studio" target="_blank" rel="noreferrer" className="inline-flex rounded-lg bg-cyan-300 px-3 py-2 text-xs font-black text-slate-950">Open Motion Studio ↗</a>
+            </div>
+            <div className="rounded-3xl border border-white/15 bg-white/[0.05] p-5 space-y-3">
+              <h3 className="text-xs font-black uppercase tracking-widest text-[#9DB8FF]">Add Licensed Music Track</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                <input value={motionMusicForm.title} onChange={(e) => setMotionMusicForm({ ...motionMusicForm, title: e.target.value })} placeholder="Track title" className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white" />
+                <select value={motionMusicForm.mood} onChange={(e) => setMotionMusicForm({ ...motionMusicForm, mood: e.target.value })} className="w-full rounded-xl border border-white/15 bg-[#0b1538] px-3 py-2.5 text-sm text-white"><option value="energetic">Energetic</option><option value="corporate">Corporate</option><option value="calm">Calm</option><option value="cinematic">Cinematic</option><option value="technology">Technology</option><option value="emotional">Emotional</option></select>
+                <input value={motionMusicForm.audio_url} onChange={(e) => setMotionMusicForm({ ...motionMusicForm, audio_url: e.target.value })} placeholder="Public audio URL (https://...)" className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white" />
+                <input value={motionMusicForm.license_name} onChange={(e) => setMotionMusicForm({ ...motionMusicForm, license_name: e.target.value })} placeholder="License name (required)" className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white" />
+                <input value={motionMusicForm.license_url} onChange={(e) => setMotionMusicForm({ ...motionMusicForm, license_url: e.target.value })} placeholder="License/source URL" className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white" />
+                <input value={motionMusicForm.attribution} onChange={(e) => setMotionMusicForm({ ...motionMusicForm, attribution: e.target.value })} placeholder="Attribution / credit (if required)" className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white" />
+              </div>
+              <label className="flex items-center gap-2 text-xs text-white/70"><input type="checkbox" checked={motionMusicForm.is_active} onChange={(e) => setMotionMusicForm({ ...motionMusicForm, is_active: e.target.checked })} /> Active / available for users</label>
+              <button type="button" onClick={saveMotionMusic} className="rounded-xl bg-cyan-300 px-4 py-2.5 text-xs font-black text-slate-950">Add Music Track</button>
+            </div>
+            <div className="rounded-3xl border border-white/15 bg-white/[0.05] p-5">
+              <div className="mb-3 flex items-center justify-between"><h3 className="text-xs font-black uppercase tracking-widest text-[#9DB8FF]">Music Library ({motionMusic.length})</h3><button type="button" onClick={loadMotionMusic} className="rounded-lg bg-white/10 px-3 py-2 text-xs">Refresh</button></div>
+              <div className="space-y-2">{motionMusic.map((track) => <div key={track.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3"><Music2 size={18} className="text-cyan-300"/><div className="min-w-0 flex-1"><div className="text-sm font-bold">{track.title} <span className="text-[10px] text-cyan-300">{track.mood}</span></div><div className="text-[10px] text-white/45">License: {track.license_name} · {track.is_active ? 'Active' : 'Inactive'}</div><a className="text-[10px] text-cyan-200 underline" href={track.audio_url} target="_blank" rel="noreferrer">Audio source</a></div><button type="button" onClick={() => deleteMotionMusic(track.id)} className="rounded-lg bg-rose-500/15 p-2 text-rose-200"><Trash2 size={14}/></button></div>)}{!motionMusic.length && <p className="text-xs text-white/45">No music track added yet.</p>}</div>
             </div>
           </div>
         )}
