@@ -111,7 +111,93 @@ export function parseSrt(input = '') {
   return cues.sort((a, b) => a.startMs - b.startMs);
 }
 
-export function validateMotionProject(value) {
+function first(...values) {
+  return values.find(v => v !== undefined && v !== null && v !== '');
+}
+
+function timing(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+  if (typeof v !== 'string') return NaN;
+  if (/^\d+(?:\.\d+)?$/.test(v.trim())) return Number(v);
+  const m = v.trim().replace(',', '.').match(/^(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/);
+  return m ? Number(m[1] || 0)*3600 + Number(m[2])*60 + Number(m[3]) : NaN;
+}
+
+function imageUrl(value, assets) {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  const name = value.trim();
+  if (/^https?:\/\//i.test(name)) return name;
+  const key = v => String(v || '').split(/[?#]/)[0].split('/').pop().toLowerCase().replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}]/gu, '');
+  const match = assets.find(a => a.kind === 'image' && key(a.name) === key(name));
+  return match?.url || '';
+}
+
+function normalizeProject(value, assets = []) {
+  if (Array.isArray(value)) value = {scenes:value};
+  if (!value || typeof value !== 'object') throw new Error('JSON-এ Project বা Scene পাওয়া যায়নি।');
+  const source = value.project || value.data || value.result || value;
+  let list = Array.isArray(source) ? source : first(source.scenes, source.timeline, source.segments, source.clips, source.slides, source.items);
+  if (!Array.isArray(list) && first(source.startMs, source.start, source.startTime) !== undefined) list = [source];
+  if (!Array.isArray(list)) throw new Error('Scenes array পাওয়া যায়নি। scenes, timeline, segments বা clips ব্যবহার করুন।');
+  let cursor = 0;
+  const scenes = list.map((scene, index) => {
+    if (!scene || typeof scene !== 'object' || Array.isArray(scene)) throw new Error(`Scene ${index+1} সঠিক object নয়।`);
+    const startRaw = first(scene.startMs, scene.start_ms, scene.start, scene.startTime, scene.from);
+    const endRaw = first(scene.endMs, scene.end_ms, scene.end, scene.endTime, scene.to);
+    const durationRaw = first(scene.durationMs, scene.duration_ms, scene.duration);
+    let startMs = startRaw === undefined ? cursor : (scene.startMs !== undefined || scene.start_ms !== undefined ? Number(startRaw) : timing(startRaw)*1000);
+    let endMs = endRaw === undefined ? NaN : (scene.endMs !== undefined || scene.end_ms !== undefined ? Number(endRaw) : timing(endRaw)*1000);
+    if (!Number.isFinite(endMs) && durationRaw !== undefined) endMs = startMs + (scene.durationMs !== undefined || scene.duration_ms !== undefined ? Number(durationRaw) : timing(durationRaw)*1000);
+    if (!Number.isFinite(endMs)) throw new Error(`Scene ${index+1}: end/endMs বা duration দিন। Timing আন্দাজ করে বসানো হয়নি।`);
+    startMs = Math.round(startMs); endMs = Math.round(endMs); cursor = endMs;
+    const content = scene.content && typeof scene.content === 'object' ? scene.content : {};
+    const title = first(scene.title, scene.pill, scene.label, scene.heading, content.title, content.pill, '');
+    let main = first(scene.text, scene.top, scene.headline, scene.message, scene.description, scene.caption, typeof scene.content === 'string' ? scene.content : undefined, content.text, content.top, '');
+    if (Array.isArray(main)) main = main.join('\n');
+    const bottom = first(scene.bottom, scene.subtitle, content.bottom, '');
+    if (bottom && String(bottom) !== String(main) && String(bottom) !== String(title)) main = [main,bottom].filter(Boolean).join('\n');
+    const anim = String(first(scene.animation, scene.transition, 'fade')).toLowerCase().replace(/[_ ]/g,'-');
+    const aliases = {slide:'slide-up', 'slide-in':'slide-left', zoom:'zoom-in', scale:'pop'};
+    return {id:scene.id || `scene-${index+1}`,startMs,endMs,title,text:main,animation:aliases[anim] || anim,color:scene.color,accent:scene.accent,assetUrl:imageUrl(first(scene.assetUrl,scene.imageUrl,scene.image,scene.asset,scene.backgroundImage,content.image),assets)};
+  });
+  return {version:1,title:first(source.title,source.projectTitle,source.name,'Untitled Motion Project'),aspectRatio:first(source.aspectRatio,source.aspect_ratio,'16:9'),musicTrackId:source.musicTrackId || '',scenes};
+}
+
+export function parseMotionJson(input) {
+  const raw = String(input || '').replace(/^\uFEFF/,'').trim();
+  if (!raw) throw new Error('JSON বক্স খালি।');
+  const clean = raw.replace(/```(?:json|javascript|js)?/gi,'').trim();
+  const candidates = [raw,clean];
+  // Extract balanced objects and arrays while respecting quoted strings.
+  for (let start=0; start<clean.length; start++) {
+    if (clean[start] !== '{' && clean[start] !== '[') continue;
+    const stack=[]; let quoted=false, escaped=false;
+    for (let i=start;i<clean.length;i++) {
+      const c=clean[i];
+      if (quoted) { if (escaped) escaped=false; else if(c==='\\') escaped=true; else if(c==='"') quoted=false; continue; }
+      if(c==='"') {quoted=true;continue;}
+      if(c==='{' || c==='[') stack.push(c);
+      else if(c==='}' || c===']') {
+        const expected=c==='}'?'{':'[';
+        if(stack.pop()!==expected) break;
+        if(!stack.length) {candidates.push(clean.slice(start,i+1)); start=i; break;}
+      }
+    }
+  }
+  let parsed=[];
+  for (const c of candidates) { try {parsed.push(JSON.parse(c));} catch {} }
+  for (const v of parsed) {
+    const list = Array.isArray(v) ? v : v && typeof v==='object' ? first(v.scenes,v.timeline,v.segments,v.clips,v.slides,v.items,v.project?.scenes,v.data?.scenes,v.result?.scenes) : null;
+    if (Array.isArray(list) && list.length) return v;
+  }
+  const singles=parsed.filter(v=>v && !Array.isArray(v) && typeof v==='object' && first(v.startMs,v.start,v.startTime)!==undefined);
+  if(singles.length) return singles;
+  if(parsed.length) return parsed[0];
+  throw new Error('Valid JSON পাওয়া যায়নি বা JSON অসম্পূর্ণ। Claude-এর সম্পূর্ণ JSON আবার কপি করুন।');
+}
+
+export function validateMotionProject(value, assets = []) {
+  value = normalizeProject(value, assets);
   if (
     !value ||
     typeof value !== 'object' ||
@@ -173,7 +259,7 @@ export function validateMotionProject(value) {
 
     const assetUrl =
       typeof scene.assetUrl === 'string' &&
-      /^https:\/\//i.test(scene.assetUrl)
+      /^https?:\/\//i.test(scene.assetUrl)
         ? scene.assetUrl
         : '';
 
@@ -324,6 +410,7 @@ Return one valid JSON object using this structure:
 }
 
 STRICT RULES:
+Always use the exact root object and scenes array shown above. Never return a bare scene array or a single scene. Use startMs/endMs in milliseconds, not start/end seconds.
 1. version must be the number 1.
 2. Create between 1 and 300 scenes.
 3. startMs and endMs must be integer milliseconds.
