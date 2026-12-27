@@ -1,0 +1,17 @@
+{
+  "name": "nexora-render-starter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node scripts/render.mjs",
+    "studio": "remotion studio src/index.jsx"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@remotion/bundler": "4.0.551",
+    "@remotion/renderer": "4.0.551",
+    "remotion": "4.0.551",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}
