@@ -237,9 +237,6 @@ export default function App() {
         <>
           {!isDesktop && <MobileScrollThumb />}
 
-          <div className="fixed right-4 top-4 z-[80]">
-            <button type="button" onClick={() => { window.history.pushState({}, '', '/motion-studio'); setPathname('/motion-studio'); window.scrollTo(0, 0); }} className="rounded-full border border-cyan-300/40 bg-[#07172b]/90 px-4 py-2 text-xs font-black text-cyan-200 shadow-lg shadow-cyan-500/10 backdrop-blur-xl hover:bg-cyan-300/15">✦ Motion Studio</button>
-          </div>
           <div className="relative z-30">
             <HeroSection
               activeTab={activeTab}
