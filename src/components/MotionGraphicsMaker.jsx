@@ -143,6 +143,8 @@ export default function MotionGraphicsMaker({ onBack }) {
   const [selectedScene, setSelectedScene] = useState(0);
 
   const [jsonText, setJsonText] = useState('');
+  const [aiProvider, setAiProvider] = useState('openai');
+  const [aiBusy, setAiBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -368,6 +370,32 @@ export default function MotionGraphicsMaker({ onBack }) {
     } catch {
       setError('Clipboard permission পাওয়া যায়নি। Text select করে Copy করুন।');
     }
+  };
+
+  const generateAI = async () => {
+    if (!session?.access_token) {
+      setAuthModalOpen(true);
+      setError('AI ব্যবহার করতে লগইন করুন।');
+      return;
+    }
+    setAiBusy(true); setError(''); setNotice('AI দৃশ্য তৈরি করছে…');
+    try {
+      const prompt = premiumPrompt({title,brief,script,cues:parseSrt(srtText),assets,aspectRatio,musicTracks});
+      const response = await fetch('/api/motion-ai', {
+        method:'POST',
+        headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},
+        body:JSON.stringify({provider:aiProvider,prompt})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'AI অনুরোধ ব্যর্থ হয়েছে।');
+      const {project,warnings} = normalizePremium(data.project,assets);
+      setJsonText(JSON.stringify(data.project,null,2));
+      setTitle(project.title); setAspectRatio(project.aspectRatio); setScenes(project.scenes);
+      setSelectedMusicId(project.musicTrackId || '');
+      setSelectedScene(0); setPlayhead(0); setPlaying(false); setActiveTab('edit');
+      setNotice(`${project.scenes.length}টি AI Scene তৈরি হয়েছে। ${warnings.join(' ')}`);
+    } catch(e) { setError(e.message || 'AI কাজ সম্পন্ন হয়নি।'); }
+    finally { setAiBusy(false); }
   };
 
   // Improved JSON Import.
@@ -659,7 +687,7 @@ export default function MotionGraphicsMaker({ onBack }) {
         <div className="mb-4 flex flex-wrap gap-2">
           {[
             ['brief', 'Project & Assets'],
-            ['claude', 'Claude AI'],
+            ['claude', 'AI Director'],
             ['edit', 'Scene Editor'],
             ['projects', 'My Projects'],
           ].map(([id, label]) => (
@@ -875,7 +903,7 @@ export default function MotionGraphicsMaker({ onBack }) {
                 className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-300 px-4 py-3 font-black text-slate-950"
                 onClick={buildPrompt}
               >
-                <Sparkles size={17} /> Generate Claude Prompt
+                <Sparkles size={17} /> Open AI Director
               </button>
             </section>
           </div>
@@ -885,11 +913,10 @@ export default function MotionGraphicsMaker({ onBack }) {
           <section className="rounded-2xl border border-white/10 bg-white/[.04] p-4 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-black">Claude Web Workflow</h2>
+                <h2 className="text-xl font-black">AI Motion Director</h2>
 
                 <p className="mt-1 text-sm text-slate-400">
-                  Prompt কপি করে Claude-এ দিন। Claude থেকে পাওয়া JSON নিচের
-                  বক্সে Paste করুন।
+                  লগইন করে OpenAI অথবা Claude নির্বাচন করুন। AI সরাসরি Scene Editor তৈরি করবে।
                 </p>
               </div>
 
@@ -907,6 +934,18 @@ export default function MotionGraphicsMaker({ onBack }) {
                   Go To Claude <ExternalLink size={14} />
                 </a>
               </div>
+            </div>
+
+            <div className="mb-4 rounded-xl border border-cyan-400/30 p-4">
+              <label className="mb-2 block text-sm">AI Provider</label>
+              <select className={fieldStyle} value={aiProvider} onChange={e=>setAiProvider(e.target.value)}>
+                <option value="openai">OpenAI — Primary</option>
+                <option value="anthropic">Claude — Optional</option>
+              </select>
+              <button className="mt-3 w-full rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-300 px-4 py-3 font-black text-slate-950 disabled:opacity-50" disabled={aiBusy} onClick={generateAI}>
+                <WandSparkles size={17} className="mr-2 inline"/> {aiBusy ? 'Generating…' : 'Generate AI Motion Scenes'}
+              </button>
+              <p className="mt-2 text-xs text-slate-400">আগে Project & Assets-এ বিবরণ ও ফাইল দিন। AI planning-এর জন্য লগইন আবশ্যক। Manual JSON বিকল্প নিচে আছে।</p>
             </div>
 
             <textarea
