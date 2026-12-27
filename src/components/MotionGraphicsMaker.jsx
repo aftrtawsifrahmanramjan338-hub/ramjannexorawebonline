@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Upload, FileText, Image as ImageIcon, Music2, Video, Sparkles, Copy, ExternalLink, Code2, Save, Play, Pause, Download, Plus, Trash2, CheckCircle2, AlertCircle, Layers, WandSparkles } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { uploadMotionAsset } from '../lib/motionUpload';
+import { uploadMotionAsset } from '../lib/motionUpload.js';
 import { makeClaudePrompt, parseSrt, validateMotionProject, formatTime } from '../lib/motionGraphics';
 import { useSite } from '../context/SiteContext';
 
